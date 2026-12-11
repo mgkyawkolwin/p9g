@@ -1,3 +1,7 @@
+INSERT INTO `version` (`id`, `version`, `createdAtUTC`, `createdBy`, `updatedAtUTC`, `updatedBy`) 
+VALUES (uuid(), '9.1.6', NOW(), '00000000-0000-0000-0000-000000000000', NOW(), '00000000-0000-0000-0000-000000000000');
+
+
 CREATE TABLE IF NOT EXISTS `packagePayment_log` (
   	`log_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
 	`id` char(36) NOT NULL,
