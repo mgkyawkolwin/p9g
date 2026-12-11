@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { TaskDepartments, TaskStatuses } from "@/core/constants";
+import { TaskDepartments, TaskLocations, TaskStatuses } from "@/core/constants";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/lib/components/web/react/ui/dialog";
 import { Label } from "@/lib/components/web/react/ui/label";
 import { Textarea } from "@/lib/components/web/react/ui/textarea";
@@ -12,6 +12,7 @@ import { SelectWithLabel } from "@/lib/components/web/react/uicustom/selectwithl
 export interface TaskEditRow {
   id: string;
   reservationId: string | null;
+  location: string | null;
   customerName: string | null;
   customerLocalName: string | null;
   description: string;
@@ -19,6 +20,12 @@ export interface TaskEditRow {
   status: string;
   remark: string | null;
   targetCompletionDateTime: string | null;
+  createdAtUTC: string;
+  createdBy: string;
+  createdByName: string | null;
+  updatedAtUTC: string;
+  updatedBy: string;
+  updatedByName: string | null;
 }
 
 interface Props {
@@ -30,6 +37,7 @@ interface Props {
 }
 
 const departmentItems = new Map<string, string>(TaskDepartments.map(d => [d, d]));
+const locationItems = new Map<string, string>([["UNASSIGNED", "No Location"], ...TaskLocations.map(l => [l, l] as [string, string])]);
 const statusItems = new Map<string, string>(TaskStatuses.map(s => [s, s]));
 
 // The base Textarea auto-sizes to content; fixed sizing makes 4 rows the minimum height.
@@ -42,10 +50,13 @@ const toLocalInput = (iso: string | null) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
+const formatDateTime = (iso: string) => iso ? new Date(iso).toLocaleString("sv-SE") : "-";
+
 const textareaStyle = { fieldSizing: "fixed", height: "7rem", minHeight: "7rem" } as React.CSSProperties;
 
 export default function TaskEditDialog({ task, open, onOpenChange, onSaved, location }: Props) {
   const [description, setDescription] = React.useState("");
+  const [taskLocation, setTaskLocation] = React.useState("UNASSIGNED");
   const [department, setDepartment] = React.useState("");
   const [status, setStatus] = React.useState("OPEN");
   const [remark, setRemark] = React.useState("");
@@ -55,6 +66,7 @@ export default function TaskEditDialog({ task, open, onOpenChange, onSaved, loca
   React.useEffect(() => {
     if (open && task) {
       setDescription(task.description ?? "");
+      setTaskLocation(task.location ?? "UNASSIGNED");
       setDepartment(task.department ?? "");
       setStatus(task.status || "OPEN");
       setRemark(task.remark ?? "");
@@ -69,7 +81,7 @@ export default function TaskEditDialog({ task, open, onOpenChange, onSaved, loca
       const res = await fetch(`/api/tasks/${task.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", "X-Resort-Location": location },
-        body: JSON.stringify({ description, department, status, remark, targetCompletionDateTime: target ? new Date(target).toISOString() : null }),
+        body: JSON.stringify({ description, location: taskLocation, department, status, remark, targetCompletionDateTime: target ? new Date(target).toISOString() : null }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message || "Update failed.");
@@ -93,7 +105,7 @@ export default function TaskEditDialog({ task, open, onOpenChange, onSaved, loca
           <DialogDescription className="sr-only">Edit task details</DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 gap-3 rounded-md border border-border bg-muted/40 p-4 text-sm sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3 rounded-md border border-border bg-muted/40 p-4 text-sm">
           <div className="flex flex-col gap-1">
             <span className="text-xs font-semibold uppercase text-muted-foreground">Reservation Id</span>
             <span className="break-all">{task?.reservationId || "-"}</span>
@@ -110,7 +122,11 @@ export default function TaskEditDialog({ task, open, onOpenChange, onSaved, loca
             <Textarea id="task-description" rows={4} value={description} onChange={e => setDescription(e.target.value)} className="resize-y" style={textareaStyle} disabled={isSaving} />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <Label>Location</Label>
+              <SelectWithLabel label="" size="full" items={locationItems} value={taskLocation} onValueChange={setTaskLocation} disabled={isSaving} />
+            </div>
             <div className="flex flex-col gap-1.5">
               <Label>Department</Label>
               <SelectWithLabel label="" size="full" items={departmentItems} value={department || undefined} onValueChange={setDepartment} disabled={isSaving} />
@@ -119,18 +135,36 @@ export default function TaskEditDialog({ task, open, onOpenChange, onSaved, loca
               <Label>Status</Label>
               <SelectWithLabel label="" size="full" items={statusItems} value={status} onValueChange={setStatus} disabled={isSaving} />
             </div>
-          </div>
-
-          <div className="flex flex-col items-start gap-1.5">
-            <Label htmlFor="task-target">Target Completion Date/Time</Label>
-            <input id="task-target" type="datetime-local" value={target} onChange={e => setTarget(e.target.value)} disabled={isSaving}
-              className="h-9 w-56 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30" />
+            <div className="flex flex-col items-start gap-1.5">
+              <Label htmlFor="task-target">Target Completion Date/Time</Label>
+              <input id="task-target" type="datetime-local" value={target} onChange={e => setTarget(e.target.value)} disabled={isSaving}
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30" />
+            </div>
           </div>
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="task-remark">Remark</Label>
             <Textarea id="task-remark" rows={4} maxLength={255} value={remark} onChange={e => setRemark(e.target.value)} className="resize-y" style={textareaStyle} disabled={isSaving} />
             <span className="self-end text-xs text-muted-foreground">{remark.length}/255</span>
+          </div>
+
+          <div className="grid grid-cols-4 gap-3 rounded-md border border-border bg-muted/40 p-4 text-sm">
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-semibold uppercase text-muted-foreground">Created At</span>
+              <span>{task ? formatDateTime(task.createdAtUTC) : "-"}</span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-semibold uppercase text-muted-foreground">Created By</span>
+              <span>{task?.createdByName || task?.createdBy || "-"}</span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-semibold uppercase text-muted-foreground">Updated At</span>
+              <span>{task ? formatDateTime(task.updatedAtUTC) : "-"}</span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-semibold uppercase text-muted-foreground">Updated By</span>
+              <span>{task?.updatedByName || task?.updatedBy || "-"}</span>
+            </div>
           </div>
         </div>
 

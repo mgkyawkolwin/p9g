@@ -5,9 +5,9 @@ import type IRepository from "@/lib/repositories/IRepository";
 import type { IDatabaseClient } from "@/lib/db/IDatabase";
 import { CustomError } from "@/lib/errors";
 import c from "@/lib/loggers/console/ConsoleLogger";
-import { and as dand, count as dcount, desc, eq as deq, like as dlike, lt as dlt, notInArray as dnotInArray, or as dor } from "drizzle-orm";
+import { and as dand, count as dcount, desc, eq as deq, isNull as disNull, like as dlike, lt as dlt, notInArray as dnotInArray, or as dor } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
-import { TaskClosedStatuses, TaskDepartments, TaskStatuses } from "../constants";
+import { TaskClosedStatuses, TaskDepartments, TaskLocations, TaskStatuses } from "../constants";
 import SessionUser from "../models/dto/SessionUser";
 import Task from "../models/domain/Task";
 import { customerTable, feedbackTable, reservationTable, taskTable, userTable } from "../orms/drizzle/mysql/schema";
@@ -27,6 +27,7 @@ export default class TaskService implements ITaskService {
         c.fs('TaskService > createTask');
         if (!task.description?.trim()) throw new CustomError('Invalid description');
         if (task.department && !(TaskDepartments as readonly string[]).includes(task.department)) throw new CustomError('Invalid department');
+        if (task.location && !(TaskLocations as readonly string[]).includes(task.location)) throw new CustomError('Invalid location');
         if (task.remark && task.remark.length > 255) throw new CustomError('Remark is too long');
         if (task.reservationId) {
             const [reservation] = await this.dbClient.db.select({ id: reservationTable.id }).from(reservationTable).where(deq(reservationTable.id, task.reservationId));
@@ -36,6 +37,7 @@ export default class TaskService implements ITaskService {
         const newTask = new Task();
         newTask.reservationId = task.reservationId || null;
         newTask.customerId = task.customerId || null;
+        newTask.location = task.location || null;
         newTask.description = task.description.trim();
         newTask.department = task.department || null;
         newTask.status = 'OPEN';
@@ -89,6 +91,9 @@ export default class TaskService implements ITaskService {
         const conditions = [
             isSet(searchFields.searchReservationId) ? dlike(taskTable.reservationId, `%${searchFields.searchReservationId!.trim()}%`) : undefined,
             customerName ? dor(dlike(customerTable.englishName, `%${customerName}%`), dlike(customerTable.name, `%${customerName}%`)) : undefined,
+            isSet(searchFields.searchLocation)
+                ? searchFields.searchLocation === 'UNASSIGNED' ? disNull(taskTable.location) : deq(taskTable.location, searchFields.searchLocation!)
+                : undefined,
             isSet(searchFields.searchDepartment) ? deq(taskTable.department, searchFields.searchDepartment!) : undefined,
             isSet(searchFields.searchStatus) ? deq(taskTable.status, searchFields.searchStatus!) : undefined,
             searchFields.searchOverdue === 'OVERDUE' ? dand(dlt(taskTable.targetCompletionDateTime, new Date()), dnotInArray(taskTable.status, [...TaskClosedStatuses])) : undefined,
@@ -107,6 +112,7 @@ export default class TaskService implements ITaskService {
             id: taskTable.id,
             reservationId: taskTable.reservationId,
             customerId: taskTable.customerId,
+            location: taskTable.location,
             customerName: customerTable.englishName,
             customerLocalName: customerTable.name,
             description: taskTable.description,
@@ -139,6 +145,7 @@ export default class TaskService implements ITaskService {
         if (!id) throw new CustomError('Invalid task id');
         if (!task.description?.trim()) throw new CustomError('Description is required');
         if (task.department && !(TaskDepartments as readonly string[]).includes(task.department)) throw new CustomError('Invalid department');
+        if (task.location && !(TaskLocations as readonly string[]).includes(task.location)) throw new CustomError('Invalid location');
         if (!(TaskStatuses as readonly string[]).includes(task.status)) throw new CustomError('Invalid status');
         if (task.remark && task.remark.length > 255) throw new CustomError('Remark is too long');
 
@@ -146,6 +153,7 @@ export default class TaskService implements ITaskService {
         if (!existing) throw new CustomError('Task not found');
 
         existing.description = task.description.trim();
+        existing.location = task.location || null;
         existing.department = task.department || null;
         existing.status = task.status;
         existing.remark = task.remark || null;

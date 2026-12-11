@@ -14,6 +14,7 @@ interface TaskRow {
   id: string;
   reservationId: string | null;
   customerId: string | null;
+  location: string | null;
   customerName: string | null;
   customerLocalName: string | null;
   description: string;
@@ -48,6 +49,7 @@ export default function TaskListTable({ formState, formAction, formRef }: Props)
   const [editTask, setEditTask] = React.useState<TaskRow | null>(null);
 
   const columns: ColumnDef<TaskRow>[] = [
+    { accessorKey: "location", header: "Location" },
     { accessorKey: "description", header: "Description", size: 300, cell: ({ row }) => <div className="max-w-[300px] whitespace-normal">{row.original.description}</div> },
     { accessorKey: "department", header: "Department" },
     { accessorKey: "status", header: "Status" },
@@ -72,8 +74,6 @@ export default function TaskListTable({ formState, formAction, formRef }: Props)
     { accessorKey: "customerName", header: "Customer", cell: ({ row }) => [row.original.customerName, row.original.customerLocalName].filter(Boolean).join(" / ") },
     { accessorKey: "createdAtUTC", header: "Created At", cell: ({ row }) => formatDateTime(row.original.createdAtUTC) },
     { accessorKey: "createdByName", header: "Created By", cell: ({ row }) => row.original.createdByName || row.original.createdBy },
-    { accessorKey: "updatedAtUTC", header: "Updated At", cell: ({ row }) => formatDateTime(row.original.updatedAtUTC) },
-    { accessorKey: "updatedByName", header: "Updated By", cell: ({ row }) => row.original.updatedByName || row.original.updatedBy },
     {
       accessorKey: "action",
       header: "Action",

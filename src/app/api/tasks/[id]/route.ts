@@ -23,6 +23,7 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
     const body = await request.json();
     const task = new Task();
     task.description = String(body.description ?? '');
+    task.location = typeof body.location === 'string' && body.location !== 'UNASSIGNED' ? body.location : null;
     task.department = typeof body.department === 'string' && body.department ? body.department : null;
     task.status = String(body.status ?? '');
     task.remark = typeof body.remark === 'string' && body.remark ? body.remark : null;

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { TaskDepartments } from "@/core/constants";
+import { TaskDepartments, TaskLocations } from "@/core/constants";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/lib/components/web/react/ui/dialog";
 import { Label } from "@/lib/components/web/react/ui/label";
 import { Textarea } from "@/lib/components/web/react/ui/textarea";
@@ -17,10 +17,12 @@ interface Props {
 }
 
 const departmentItems = new Map<string, string>(TaskDepartments.map(d => [d, d]));
+const locationItems = new Map<string, string>([["UNASSIGNED", "No Location"], ...TaskLocations.map(l => [l, l] as [string, string])]);
 const textareaStyle = { fieldSizing: "fixed", height: "7rem", minHeight: "7rem" } as React.CSSProperties;
 
 export default function TaskNewDialog({ open, onOpenChange, onCreated, location }: Props) {
   const [description, setDescription] = React.useState("");
+  const [taskLocation, setTaskLocation] = React.useState("UNASSIGNED");
   const [department, setDepartment] = React.useState("");
   const [target, setTarget] = React.useState("");
   const [remark, setRemark] = React.useState("");
@@ -29,6 +31,7 @@ export default function TaskNewDialog({ open, onOpenChange, onCreated, location 
   React.useEffect(() => {
     if (open) {
       setDescription("");
+      setTaskLocation("UNASSIGNED");
       setDepartment("");
       setTarget("");
       setRemark("");
@@ -43,6 +46,7 @@ export default function TaskNewDialog({ open, onOpenChange, onCreated, location 
         headers: { "Content-Type": "application/json", "X-Resort-Location": location },
         body: JSON.stringify({
           description,
+          location: taskLocation,
           department: department || null,
           remark,
           targetCompletionDateTime: target ? new Date(target).toISOString() : null,
@@ -80,6 +84,10 @@ export default function TaskNewDialog({ open, onOpenChange, onCreated, location 
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label>Location</Label>
+              <SelectWithLabel label="" size="full" items={locationItems} value={taskLocation} onValueChange={setTaskLocation} disabled={isSaving} />
+            </div>
             <div className="flex flex-col gap-1.5">
               <Label>Department</Label>
               <SelectWithLabel label="" size="full" items={departmentItems} value={department || undefined} onValueChange={setDepartment} disabled={isSaving} />

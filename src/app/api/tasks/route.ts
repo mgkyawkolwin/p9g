@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
     const task = new Task();
     task.reservationId = typeof body.reservationId === 'string' ? body.reservationId : null;
     task.customerId = typeof body.customerId === 'string' && body.customerId ? body.customerId : null;
+    task.location = typeof body.location === 'string' && body.location !== 'UNASSIGNED' ? body.location : null;
     task.description = String(body.description ?? '');
     task.department = typeof body.department === 'string' ? body.department : null;
     task.remark = typeof body.remark === 'string' && body.remark ? body.remark : null;

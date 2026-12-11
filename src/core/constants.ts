@@ -14,6 +14,8 @@ export const ConfigGroup = {
 
 export const TaskDepartments = ['Reception', 'Restaurant', 'House Keeping', 'Green', 'Booking', 'Finance', 'Purchase', 'Management', 'Maintenance', 'Golf Cart'] as const;
 
+export const TaskLocations = ['MIDA', 'KKC', 'HH'] as const;
+
 export const TaskStatuses = ['OPEN', 'IN PROGRESS', 'DONE', 'INVALID'] as const;
 
 // Finished tasks are never considered overdue.

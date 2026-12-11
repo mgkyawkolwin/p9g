@@ -37,6 +37,7 @@ export const customerSearchValidator = z.object({
 export const taskSearchValidator = z.object({
   searchReservationId: z.string().optional(),
   searchCustomerName: z.string().optional(),
+  searchLocation: z.string().optional(),
   searchDepartment: z.string().optional(),
   searchStatus: z.string().optional(),
   searchOverdue: z.string().optional(),

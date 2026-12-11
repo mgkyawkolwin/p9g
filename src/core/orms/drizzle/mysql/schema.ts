@@ -105,6 +105,7 @@ export const taskTable = mysqlTable("task", {
   id: char("id", { length: 36 }).$defaultFn(uuidv4).primaryKey(),
   reservationId: char("reservationId", { length: 36 }).references(() => reservationTable.id, { onDelete: 'restrict' } ),
   customerId: char("customerId", { length: 36 }).references(() => customerTable.id, { onDelete: 'restrict' } ),
+  location: varchar("location", { length: 50 }),
   description: text("description").notNull(),
   department: varchar("department", { length: 50 }),
   status: varchar("status", { length: 50 }).notNull(),

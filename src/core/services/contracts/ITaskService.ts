@@ -5,6 +5,7 @@ import { PagerParams } from "@/core/types";
 export interface TaskSearchFields {
     searchReservationId?: string;
     searchCustomerName?: string;
+    searchLocation?: string;
     searchDepartment?: string;
     searchStatus?: string;
     searchOverdue?: string;
@@ -14,6 +15,7 @@ export interface TaskListItem {
     id: string;
     reservationId: string | null;
     customerId: string | null;
+    location: string | null;
     customerName: string | null;
     customerLocalName: string | null;
     description: string;
