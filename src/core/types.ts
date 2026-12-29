@@ -99,6 +99,8 @@ export const TYPES = {
   IConfigRepository: Symbol.for('IConfigRepository'),
   ICustomerRepository: Symbol.for('ICustomerRepository'),
   ICustomerService: Symbol.for('ICustomerService'),
+  IEmployeeService: Symbol.for('IEmployeeService'),
+  ICaddyService: Symbol.for('ICaddyService'),
   IDatabase: Symbol.for('IDatabase'),
   IDbType: Symbol.for('IDbType'),
   IFeedbackService: Symbol.for('IFeedbackService'),
@@ -138,4 +140,3 @@ export const TYPES = {
   IUserRepository: Symbol.for('IUserRepository'),
   IUserService: Symbol.for('IUserService'),
 }
-

@@ -13,8 +13,9 @@ import PrepaidEntity from '../models/entity/PrepaidEntity';
 import { HttpStatusCode } from '@/core/constants';
 import type { IDatabaseClient } from '@/lib/db/IDatabase';
 import PrepaidPackagePayment from '../models/domain/PrepaidPackagePayment';
-import { customerTable, packagePaymentTable, packageUsageTable, prepaidPackageTable } from '@/core/orms/drizzle/mysql/schema';
+import { configTable, customerTable, packagePaymentTable, packageUsageTable, prepaidPackageTable, prepaidTable, reservationTable } from '@/core/orms/drizzle/mysql/schema';
 import { and as drizzleAnd, count as drizzleCount, desc as drizzleDesc, eq as drizzleEq, inArray as drizzleInArray, like as drizzleLike, or as drizzleOr, sum as drizzleSum } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/mysql-core';
 import type { PrepaidPackageCustomerSummary, PrepaidPackageUsageHistory } from './contracts/IPrepaidPackageService';
 
 const getPackageStatus = (daysUsed: number, noOfDays: number): PrepaidPackage['packageStatus'] =>
@@ -221,9 +222,15 @@ export default class PrepaidPackageService implements IPrepaidPackageService {
         const pageSize = pagerParams.pageSize ?? 10;
         const offset = (pageIndex - 1) * pageSize;
         const condition = drizzleEq(packageUsageTable.prepaidPackageId, id);
+        const reservationStatusAlias = alias(configTable, 'packageUsageReservationStatus');
+        const reservationTypeAlias = alias(configTable, 'packageUsageReservationType');
         const [usages, totalRows] = await Promise.all([
             this.dbClient.db.select({
                 reservationId: packageUsageTable.reservationId,
+            reservationStatusText: reservationStatusAlias.text,
+            reservationTypeText: reservationTypeAlias.text,
+            prepaidPackageTypeText: prepaidTable.text,
+            location: reservationTable.location,
                 customerEnglishName: customerTable.englishName,
                 customerName: customerTable.name,
                 startDate: packageUsageTable.startDate,
@@ -232,6 +239,11 @@ export default class PrepaidPackageService implements IPrepaidPackageService {
             })
                 .from(packageUsageTable)
                 .innerJoin(customerTable, drizzleEq(packageUsageTable.customerId, customerTable.id))
+                .innerJoin(reservationTable, drizzleEq(packageUsageTable.reservationId, reservationTable.id))
+                .leftJoin(reservationStatusAlias, drizzleEq(reservationTable.reservationStatusId, reservationStatusAlias.id))
+                .leftJoin(reservationTypeAlias, drizzleEq(reservationTable.reservationTypeId, reservationTypeAlias.id))
+                .innerJoin(prepaidPackageTable, drizzleEq(packageUsageTable.prepaidPackageId, prepaidPackageTable.id))
+                .innerJoin(prepaidTable, drizzleEq(prepaidPackageTable.prepaidPackageTypeId, prepaidTable.id))
                 .where(condition)
                 .orderBy(drizzleDesc(packageUsageTable.startDate))
                 .limit(pageSize)

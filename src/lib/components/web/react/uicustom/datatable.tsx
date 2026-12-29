@@ -11,6 +11,7 @@ import {
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
+  getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table"
@@ -39,8 +40,10 @@ import { Theme } from "@/core/constants";
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   formState: FormState;
-  formAction: (formData: FormData) => void;
-  formRef: React.RefObject<HTMLFormElement | null>;
+  formAction?: (formData: FormData) => void;
+  formRef?: React.RefObject<HTMLFormElement | null>;
+  clientSide?: boolean;
+  isLoading?: boolean;
 }
 
 
@@ -49,6 +52,8 @@ export default function DataTable<TData, TValue>({
   formState,
   formAction,
   formRef,
+  clientSide = false,
+  isLoading = false,
 }: DataTableProps<TData, TValue>) {
 
   const [data] = React.useState([]);
@@ -80,9 +85,9 @@ export default function DataTable<TData, TValue>({
     //rowCount: 6,
     //pageCount: formState.pager?.pages,
     getCoreRowModel: getCoreRowModel(),
-    //getPaginationRowModel: getPaginationRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
     //onPaginationChange: setPagination,
-    manualPagination: true,
+    manualPagination: !clientSide,
     onSortingChange: setSorting,
     getSortedRowModel: getSortedRowModel(),
     onColumnFiltersChange: setColumnFilters,
@@ -92,6 +97,7 @@ export default function DataTable<TData, TValue>({
       sorting,
       columnFilters,
       columnVisibility,
+      pagination: { pageIndex: pageIndex - 1, pageSize },
       //pagination,
     },
     autoResetPageIndex: true,
@@ -100,15 +106,18 @@ export default function DataTable<TData, TValue>({
 
 
   React.useEffect(() => {
-    //setData(formState.data);
-    if (records !== formState.pager?.records)
-      setRecords(formState.pager?.records ?? 0);
-    if (pages !== formState.pager?.pages) {
-      setPages(formState.pager?.pages ?? 0);
+    const nextRecords = clientSide ? (formState.data?.length ?? 0) : (formState.pager?.records ?? 0);
+    const nextPages = clientSide
+      ? Math.max(1, Math.ceil(nextRecords / pageSize))
+      : (formState.pager?.pages ?? 0);
+    if (records !== nextRecords)
+      setRecords(nextRecords);
+    if (pages !== nextPages) {
+      setPages(nextPages);
       //reset page index if pages is changed
       setPageIndex(1);
     }
-  }, [formState]);
+  }, [clientSide, formState, pageSize]);
 
 
   React.useEffect(() => {
@@ -122,14 +131,14 @@ export default function DataTable<TData, TValue>({
 
 
   React.useEffect(() => {
-    formRef?.current?.requestSubmit();
-  }, [pageIndex]);
+    if (!clientSide) formRef?.current?.requestSubmit();
+  }, [clientSide, formRef, pageIndex]);
 
 
   React.useEffect(() => {
     setPageIndex(1);
-    formRef?.current?.requestSubmit();
-  }, [pageSize]);
+    if (!clientSide) formRef?.current?.requestSubmit();
+  }, [clientSide, formRef, pageSize]);
 
 
   return (
@@ -188,7 +197,13 @@ export default function DataTable<TData, TValue>({
               ))}
             </TableHeader>
             <TableBody className="">
-              {table.getRowModel().rows?.length ? (
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={columns.length} className={`${Theme.Style.tableCellBg} ${Theme.Style.tableCellBorder} ${Theme.Style.tableCellText}`}>
+                    Loading...
+                  </TableCell>
+                </TableRow>
+              ) : table.getRowModel().rows?.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow id={row.id}
                     key={row.id}

@@ -43,6 +43,62 @@ export const taskSearchValidator = z.object({
   searchOverdue: z.string().optional(),
 });
 
+const nullableISODate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}).nullable();
+const nullableMoney = z.string().regex(/^\d+(\.\d{1,2})?$/).refine(value => Number(value) <= 9999999999.99).nullable();
+
+export const employeeInputValidator = z.object({
+  employeeCode: z.string().trim().min(1).max(50),
+  userId: z.string().uuid().nullable(),
+  name: z.string().trim().min(1).max(255),
+  dateOfBirth: nullableISODate,
+  gender: z.string().max(30).nullable(),
+  phone: z.string().max(50).nullable(),
+  email: z.string().email().max(255).nullable(),
+  currentAddress: z.string().max(10000).nullable(),
+  permanentAddress: z.string().max(10000).nullable(),
+  highestEducationLevel: z.enum(["HIGH_SCHOOL", "VOCATIONAL_CERTIFICATE", "DIPLOMA", "BACHELORS_DEGREE", "MASTERS_DEGREE", "DOCTORATE", "OTHER"]).nullable(),
+  nationality: z.string().max(100).nullable(),
+  religion: z.string().max(50).nullable(),
+  emergencyContactName: z.string().max(255).nullable(),
+  emergencyContactPhone: z.string().max(50).nullable(),
+  department: z.string().max(100).nullable(),
+  position: z.string().max(100).nullable(),
+  salary: nullableMoney,
+  overtimeRate: nullableMoney,
+  employmentType: z.enum(["PART_TIME", "FULL_TIME"]).nullable(),
+  contractType: z.enum(["CONTRACT", "PERMANENT"]).nullable(),
+  joinedDate: nullableISODate,
+  isActive: z.boolean(),
+  histories: z.array(z.object({
+    id: z.string().uuid().optional(),
+    historyType: z.enum(["EDUCATION", "EMPLOYMENT"]),
+    institution: z.string().trim().min(1).max(255),
+    schoolType: z.enum(["UNIVERSITY", "COLLEGE", "INSTITUTE", "VOCATIONAL_SCHOOL", "HIGH_SCHOOL"]).nullable(),
+    title: z.string().trim().min(1).max(255),
+    award: z.enum(["DOCTORATE", "MASTER", "BACHELOR", "DIPLOMA", "PROFESSIONAL_CERTIFICATE", "CERTIFICATE"]).nullable().optional(),
+    fieldOfStudy: z.string().max(255).nullable(),
+    department: z.string().max(100).nullable(),
+    lastDrawnSalary: nullableMoney,
+    employmentType: z.enum(["PART_TIME", "FULL_TIME"]).nullable(),
+    contractType: z.enum(["CONTRACT", "PERMANENT"]).nullable(),
+    startDate: nullableISODate,
+    endDate: nullableISODate,
+    description: z.string().max(10000).nullable()
+  })).max(100),
+  idCards: z.array(z.object({
+    id: z.string().uuid().optional(),
+    idType: z.enum(["NATIONAL_ID", "FOREIGN_ID", "PASSPORT", "WORK_PERMIT", "DRIVING_LICENSE", "OTHER"]),
+    idNumber: z.string().trim().min(1).max(100),
+    issueDate: nullableISODate,
+    expiryDate: nullableISODate,
+    issuingCountry: z.string().max(100).nullable()
+  })).max(100)
+});
+
 
 export const customerValidator = z.object({
   id: z.string().length(36),

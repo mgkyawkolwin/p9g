@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { binary, boolean, char, date, datetime, decimal, int, mysqlTable, smallint, tinyint, varchar, text, mysqlEnum, bigint } from "drizzle-orm/mysql-core";
+import { binary, boolean, char, date, datetime, decimal, int, mysqlTable, smallint, tinyint, varchar, text, mysqlEnum, bigint, uniqueIndex } from "drizzle-orm/mysql-core";
 import { v4 as uuidv4 } from 'uuid';
 
 
@@ -576,6 +576,290 @@ export const userTable = mysqlTable("user", {
   createdBy: char("createdBy", { length: 36 }).notNull(),
   updatedAtUTC: datetime("updatedAtUTC", { mode: 'date', fsp: 3 }).$defaultFn(() => new Date()).$onUpdateFn(() => new Date()).notNull(),
   updatedBy: char("updatedBy", { length: 36 }).notNull()
+});
+
+export const employeeTable = mysqlTable("employee", {
+  id: char("id", { length: 36 }).$defaultFn(uuidv4).primaryKey(),
+  employeeCode: varchar("employeeCode", { length: 50 }).notNull().unique(),
+  userId: char("userId", { length: 36 }).references(() => userTable.id, { onDelete: "set null" }).unique(),
+  name: varchar("name", { length: 255 }).notNull(),
+  dateOfBirth: date("dateOfBirth", { mode: "string" }),
+  gender: varchar("gender", { length: 30 }),
+  phone: varchar("phone", { length: 50 }),
+  email: varchar("email", { length: 255 }),
+  address: text("address"),
+  currentAddress: text("currentAddress"),
+  permanentAddress: text("permanentAddress"),
+  highestEducationLevel: varchar("highestEducationLevel", { length: 40 }),
+  nationality: varchar("nationality", { length: 100 }),
+  religion: varchar("religion", { length: 50 }),
+  emergencyContactName: varchar("emergencyContactName", { length: 255 }),
+  emergencyContactPhone: varchar("emergencyContactPhone", { length: 50 }),
+  department: varchar("department", { length: 100 }),
+  position: varchar("position", { length: 100 }),
+  salary: decimal("salary", { precision: 12, scale: 2 }),
+  overtimeRate: decimal("overtimeRate", { precision: 12, scale: 2 }),
+  employmentType: varchar("employmentType", { length: 20 }),
+  contractType: varchar("contractType", { length: 20 }),
+  joinedDate: date("joinedDate", { mode: "string" }),
+  isActive: boolean("isActive").notNull().default(true),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull(),
+  updatedAtUTC: datetime("updatedAtUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).$onUpdateFn(() => new Date()).notNull(),
+  updatedBy: char("updatedBy", { length: 36 }).notNull()
+});
+
+export const employeeHistoryTable = mysqlTable("employee_history", {
+  id: char("id", { length: 36 }).$defaultFn(uuidv4).primaryKey(),
+  employeeId: char("employeeId", { length: 36 }).notNull().references(() => employeeTable.id, { onDelete: "cascade" }),
+  historyType: varchar("historyType", { length: 20 }).$type<"EDUCATION" | "EMPLOYMENT">().notNull(),
+  institution: varchar("institution", { length: 255 }).notNull(),
+  schoolType: varchar("schoolType", { length: 30 }).$type<"UNIVERSITY" | "COLLEGE" | "INSTITUTE" | "VOCATIONAL_SCHOOL" | "HIGH_SCHOOL">(),
+  title: varchar("title", { length: 255 }).notNull(),
+  award: varchar("award", { length: 30 }).$type<"DOCTORATE" | "MASTER" | "BACHELOR" | "DIPLOMA" | "PROFESSIONAL_CERTIFICATE" | "CERTIFICATE">(),
+  fieldOfStudy: varchar("fieldOfStudy", { length: 255 }),
+  department: varchar("department", { length: 100 }),
+  lastDrawnSalary: decimal("lastDrawnSalary", { precision: 12, scale: 2 }),
+  employmentType: varchar("employmentType", { length: 20 }),
+  contractType: varchar("contractType", { length: 20 }),
+  startDate: date("startDate", { mode: "string" }),
+  endDate: date("endDate", { mode: "string" }),
+  description: text("description"),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull(),
+  updatedAtUTC: datetime("updatedAtUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).$onUpdateFn(() => new Date()).notNull(),
+  updatedBy: char("updatedBy", { length: 36 }).notNull()
+});
+
+export const employeeHistoryFileTable = mysqlTable("employee_history_file", {
+  id: char("id", { length: 36 }).$defaultFn(uuidv4).primaryKey(),
+  historyId: char("historyId", { length: 36 }).notNull().references(() => employeeHistoryTable.id, { onDelete: "cascade" }),
+  fileName: varchar("fileName", { length: 255 }).notNull(),
+  storageName: varchar("storageName", { length: 100 }).notNull().unique(),
+  contentType: varchar("contentType", { length: 100 }).notNull(),
+  fileSize: int("fileSize").notNull(),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull()
+});
+
+export const employeeIdCardTable = mysqlTable("employee_id_card", {
+  id: char("id", { length: 36 }).$defaultFn(uuidv4).primaryKey(),
+  employeeId: char("employeeId", { length: 36 }).notNull().references(() => employeeTable.id, { onDelete: "cascade" }),
+  idType: varchar("idType", { length: 30 }).$type<"NATIONAL_ID" | "FOREIGN_ID" | "PASSPORT" | "WORK_PERMIT" | "DRIVING_LICENSE" | "OTHER">().notNull(),
+  idNumber: varchar("idNumber", { length: 100 }).notNull(),
+  issueDate: date("issueDate", { mode: "string" }),
+  expiryDate: date("expiryDate", { mode: "string" }),
+  issuingCountry: varchar("issuingCountry", { length: 100 }),
+  frontImageFileName: varchar("frontImageFileName", { length: 255 }),
+  frontImageStorageName: varchar("frontImageStorageName", { length: 100 }).unique(),
+  frontImageContentType: varchar("frontImageContentType", { length: 100 }),
+  frontImageSize: int("frontImageSize"),
+  backImageFileName: varchar("backImageFileName", { length: 255 }),
+  backImageStorageName: varchar("backImageStorageName", { length: 100 }).unique(),
+  backImageContentType: varchar("backImageContentType", { length: 100 }),
+  backImageSize: int("backImageSize"),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull(),
+  updatedAtUTC: datetime("updatedAtUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).$onUpdateFn(() => new Date()).notNull(),
+  updatedBy: char("updatedBy", { length: 36 }).notNull()
+});
+
+export const employeeLogTable = mysqlTable("employee_log", {
+  log_Id: bigint("log_Id", { mode: "number" }).autoincrement().primaryKey(),
+  id: char("id", { length: 36 }).notNull(),
+  employeeCode: varchar("employeeCode", { length: 50 }).notNull(),
+  userId: char("userId", { length: 36 }),
+  name: varchar("name", { length: 255 }).notNull(),
+  dateOfBirth: date("dateOfBirth", { mode: "string" }),
+  gender: varchar("gender", { length: 30 }),
+  phone: varchar("phone", { length: 50 }),
+  email: varchar("email", { length: 255 }),
+  address: text("address"),
+  currentAddress: text("currentAddress"),
+  permanentAddress: text("permanentAddress"),
+  highestEducationLevel: varchar("highestEducationLevel", { length: 40 }),
+  nationality: varchar("nationality", { length: 100 }),
+  religion: varchar("religion", { length: 50 }),
+  emergencyContactName: varchar("emergencyContactName", { length: 255 }),
+  emergencyContactPhone: varchar("emergencyContactPhone", { length: 50 }),
+  department: varchar("department", { length: 100 }),
+  position: varchar("position", { length: 100 }),
+  salary: decimal("salary", { precision: 12, scale: 2 }),
+  overtimeRate: decimal("overtimeRate", { precision: 12, scale: 2 }),
+  employmentType: varchar("employmentType", { length: 20 }),
+  contractType: varchar("contractType", { length: 20 }),
+  joinedDate: date("joinedDate", { mode: "string" }),
+  isActive: boolean("isActive").notNull(),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull(),
+  updatedAtUTC: datetime("updatedAtUTC", { mode: "date", fsp: 3 }).notNull(),
+  updatedBy: char("updatedBy", { length: 36 }).notNull(),
+  trigger: mysqlEnum("trigger", ["INSERT", "UPDATE", "DELETE"]).notNull(),
+  triggerDateTimeUTC: datetime("triggerDateTimeUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull()
+});
+
+export const employeeHistoryLogTable = mysqlTable("employee_history_log", {
+  log_Id: bigint("log_Id", { mode: "number" }).autoincrement().primaryKey(),
+  id: char("id", { length: 36 }).notNull(),
+  employeeId: char("employeeId", { length: 36 }).notNull(),
+  historyType: varchar("historyType", { length: 20 }).$type<"EDUCATION" | "EMPLOYMENT">().notNull(),
+  institution: varchar("institution", { length: 255 }).notNull(),
+  schoolType: varchar("schoolType", { length: 30 }).$type<"UNIVERSITY" | "COLLEGE" | "INSTITUTE" | "VOCATIONAL_SCHOOL" | "HIGH_SCHOOL">(),
+  title: varchar("title", { length: 255 }).notNull(),
+  award: varchar("award", { length: 30 }).$type<"DOCTORATE" | "MASTER" | "BACHELOR" | "DIPLOMA" | "PROFESSIONAL_CERTIFICATE" | "CERTIFICATE">(),
+  fieldOfStudy: varchar("fieldOfStudy", { length: 255 }),
+  department: varchar("department", { length: 100 }),
+  lastDrawnSalary: decimal("lastDrawnSalary", { precision: 12, scale: 2 }),
+  employmentType: varchar("employmentType", { length: 20 }),
+  contractType: varchar("contractType", { length: 20 }),
+  startDate: date("startDate", { mode: "string" }),
+  endDate: date("endDate", { mode: "string" }),
+  description: text("description"),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull(),
+  updatedAtUTC: datetime("updatedAtUTC", { mode: "date", fsp: 3 }).notNull(),
+  updatedBy: char("updatedBy", { length: 36 }).notNull(),
+  trigger: mysqlEnum("trigger", ["INSERT", "UPDATE", "DELETE"]).notNull(),
+  triggerDateTimeUTC: datetime("triggerDateTimeUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull()
+});
+
+export const employeeHistoryFileLogTable = mysqlTable("employee_history_file_log", {
+  log_Id: bigint("log_Id", { mode: "number" }).autoincrement().primaryKey(),
+  id: char("id", { length: 36 }).notNull(),
+  historyId: char("historyId", { length: 36 }).notNull(),
+  fileName: varchar("fileName", { length: 255 }).notNull(),
+  storageName: varchar("storageName", { length: 100 }).notNull(),
+  contentType: varchar("contentType", { length: 100 }).notNull(),
+  fileSize: int("fileSize").notNull(),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull(),
+  trigger: mysqlEnum("trigger", ["INSERT", "UPDATE", "DELETE"]).notNull(),
+  triggerDateTimeUTC: datetime("triggerDateTimeUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull()
+});
+
+export const employeeIdCardLogTable = mysqlTable("employee_id_card_log", {
+  log_Id: bigint("log_Id", { mode: "number" }).autoincrement().primaryKey(),
+  id: char("id", { length: 36 }).notNull(),
+  employeeId: char("employeeId", { length: 36 }).notNull(),
+  idType: varchar("idType", { length: 30 }).$type<"NATIONAL_ID" | "FOREIGN_ID" | "PASSPORT" | "WORK_PERMIT" | "DRIVING_LICENSE" | "OTHER">().notNull(),
+  idNumber: varchar("idNumber", { length: 100 }).notNull(),
+  issueDate: date("issueDate", { mode: "string" }),
+  expiryDate: date("expiryDate", { mode: "string" }),
+  issuingCountry: varchar("issuingCountry", { length: 100 }),
+  frontImageFileName: varchar("frontImageFileName", { length: 255 }),
+  frontImageStorageName: varchar("frontImageStorageName", { length: 100 }),
+  frontImageContentType: varchar("frontImageContentType", { length: 100 }),
+  frontImageSize: int("frontImageSize"),
+  backImageFileName: varchar("backImageFileName", { length: 255 }),
+  backImageStorageName: varchar("backImageStorageName", { length: 100 }),
+  backImageContentType: varchar("backImageContentType", { length: 100 }),
+  backImageSize: int("backImageSize"),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull(),
+  updatedAtUTC: datetime("updatedAtUTC", { mode: "date", fsp: 3 }).notNull(),
+  updatedBy: char("updatedBy", { length: 36 }).notNull(),
+  trigger: mysqlEnum("trigger", ["INSERT", "UPDATE", "DELETE"]).notNull(),
+  triggerDateTimeUTC: datetime("triggerDateTimeUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull()
+});
+
+export const caddyTable = mysqlTable("caddies", {
+  id: char("id", { length: 36 }).$defaultFn(uuidv4).primaryKey(),
+  caddy_no: varchar("caddy_no", { length: 50 }).notNull(),
+  caddy_name: varchar("caddy_name", { length: 255 }).notNull(),
+  location: varchar("location", { length: 10 }).notNull(),
+  is_active: boolean("is_active").notNull().default(true),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull(),
+  updatedAtUTC: datetime("updatedAtUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).$onUpdateFn(() => new Date()).notNull(),
+  updatedBy: char("updatedBy", { length: 36 }).notNull()
+}, table => [uniqueIndex("uq_caddies_location_caddy_no").on(table.location, table.caddy_no)]);
+
+export const caddyAssignmentTable = mysqlTable("caddy_assignments", {
+  id: char("id", { length: 36 }).$defaultFn(uuidv4).primaryKey(),
+  caddy_id: char("caddy_id", { length: 36 }).notNull().references(() => caddyTable.id, { onDelete: "cascade" }),
+  assignment_date: date("assignment_date", { mode: "string" }).notNull(),
+  korea_caddy_morning: boolean("korea_caddy_morning").notNull().default(false),
+  korea_caddy_morning_price: int("korea_caddy_morning_price").notNull(),
+  korea_caddy_evening: boolean("korea_caddy_evening").notNull().default(false),
+  korea_caddy_evening_price: int("korea_caddy_evening_price").notNull(),
+  thai_caddy: boolean("thai_caddy").notNull().default(false),
+  thai_caddy_price: int("thai_caddy_price").notNull(),
+  forecaddy: boolean("forecaddy").notNull().default(false),
+  forecaddy_price: int("forecaddy_price").notNull(),
+  m130: mysqlEnum("m130", ["BODY", "FOOT"]),
+  m130_body_price: int("m130_body_price").notNull(),
+  m130_foot_price: int("m130_foot_price").notNull(),
+  m300: mysqlEnum("m300", ["BODY", "FOOT"]),
+  m300_body_price: int("m300_body_price").notNull(),
+  m300_foot_price: int("m300_foot_price").notNull(),
+  m600: mysqlEnum("m600", ["BODY", "FOOT"]),
+  m600_body_price: int("m600_body_price").notNull(),
+  m600_foot_price: int("m600_foot_price").notNull(),
+  m730: mysqlEnum("m730", ["BODY", "FOOT"]),
+  m730_body_price: int("m730_body_price").notNull(),
+  m730_foot_price: int("m730_foot_price").notNull(),
+  total_caddy: tinyint("total_caddy").notNull().default(0),
+  total_massage: tinyint("total_massage").notNull().default(0),
+  total: tinyint("total").notNull().default(0),
+  remark: varchar("remark", { length: 500 }).notNull().default(""),
+  location: varchar("location", { length: 10 }).notNull(),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull(),
+  updatedAtUTC: datetime("updatedAtUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).$onUpdateFn(() => new Date()).notNull(),
+  updatedBy: char("updatedBy", { length: 36 }).notNull()
+}, table => [uniqueIndex("uq_caddy_assignments_caddy_date").on(table.caddy_id, table.assignment_date)]);
+
+export const caddyLogTable = mysqlTable("caddies_log", {
+  log_Id: bigint("log_Id", { mode: "number" }).autoincrement().primaryKey(),
+  id: char("id", { length: 36 }).notNull(),
+  caddy_no: varchar("caddy_no", { length: 50 }).notNull(),
+  caddy_name: varchar("caddy_name", { length: 255 }).notNull(),
+  location: varchar("location", { length: 10 }).notNull(),
+  is_active: boolean("is_active").notNull(),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull(),
+  updatedAtUTC: datetime("updatedAtUTC", { mode: "date", fsp: 3 }).notNull(),
+  updatedBy: char("updatedBy", { length: 36 }).notNull(),
+  trigger: mysqlEnum("trigger", ["INSERT", "UPDATE", "DELETE"]).notNull(),
+  triggerDateTimeUTC: datetime("triggerDateTimeUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull()
+});
+
+export const caddyAssignmentLogTable = mysqlTable("caddy_assignments_log", {
+  log_Id: bigint("log_Id", { mode: "number" }).autoincrement().primaryKey(),
+  id: char("id", { length: 36 }).notNull(),
+  caddy_id: char("caddy_id", { length: 36 }).notNull(),
+  assignment_date: date("assignment_date", { mode: "string" }).notNull(),
+  korea_caddy_morning: boolean("korea_caddy_morning").notNull(),
+  korea_caddy_morning_price: int("korea_caddy_morning_price").notNull(),
+  korea_caddy_evening: boolean("korea_caddy_evening").notNull(),
+  korea_caddy_evening_price: int("korea_caddy_evening_price").notNull(),
+  thai_caddy: boolean("thai_caddy").notNull(),
+  thai_caddy_price: int("thai_caddy_price").notNull(),
+  forecaddy: boolean("forecaddy").notNull(),
+  forecaddy_price: int("forecaddy_price").notNull(),
+  m130: mysqlEnum("m130", ["BODY", "FOOT"]),
+  m130_body_price: int("m130_body_price").notNull(),
+  m130_foot_price: int("m130_foot_price").notNull(),
+  m300: mysqlEnum("m300", ["BODY", "FOOT"]),
+  m300_body_price: int("m300_body_price").notNull(),
+  m300_foot_price: int("m300_foot_price").notNull(),
+  m600: mysqlEnum("m600", ["BODY", "FOOT"]),
+  m600_body_price: int("m600_body_price").notNull(),
+  m600_foot_price: int("m600_foot_price").notNull(),
+  m730: mysqlEnum("m730", ["BODY", "FOOT"]),
+  m730_body_price: int("m730_body_price").notNull(),
+  m730_foot_price: int("m730_foot_price").notNull(),
+  total_caddy: tinyint("total_caddy").notNull(),
+  total_massage: tinyint("total_massage").notNull(),
+  total: tinyint("total").notNull(),
+  remark: varchar("remark", { length: 500 }).notNull(),
+  location: varchar("location", { length: 10 }).notNull(),
+  createdAtUTC: datetime("createdAtUTC", { mode: "date", fsp: 3 }).notNull(),
+  createdBy: char("createdBy", { length: 36 }).notNull(),
+  updatedAtUTC: datetime("updatedAtUTC", { mode: "date", fsp: 3 }).notNull(),
+  updatedBy: char("updatedBy", { length: 36 }).notNull(),
+  trigger: mysqlEnum("trigger", ["INSERT", "UPDATE", "DELETE"]).notNull(),
+  triggerDateTimeUTC: datetime("triggerDateTimeUTC", { mode: "date", fsp: 3 }).$defaultFn(() => new Date()).notNull()
 });
 
 export const versionTable = mysqlTable("version", {

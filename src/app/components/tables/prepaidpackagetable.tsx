@@ -17,6 +17,10 @@ import PrepaidPackagePaymentDialog from "@/app/components/dialogs/prepaidpackage
 
 interface PrepaidUsage {
   reservationId: string;
+  reservationStatusText: string | null;
+  reservationTypeText: string | null;
+  prepaidPackageTypeText: string | null;
+  location: string;
   customerEnglishName: string;
   customerName: string | null;
   startDate: Date | string;
@@ -238,6 +242,39 @@ export default function PrepaidPackageTable({
     {
       accessorKey: "reservationId",
       header: "Reservation ID",
+      cell: ({ row }) => (
+        <div className="flex items-center gap-1 whitespace-nowrap">
+          <span className="font-mono text-xs">{row.original.reservationId.slice(0, 8)}</span>
+          <button
+            type="button"
+            className="inline-flex h-7 w-7 items-center justify-center rounded hover:bg-muted"
+            aria-label={`Copy reservation ID ${row.original.reservationId}`}
+            title="Copy reservation ID"
+            onClick={() => {
+              navigator.clipboard.writeText(row.original.reservationId)
+                .then(() => toast("Reservation ID copied"))
+                .catch(() => toast("Unable to copy reservation ID"));
+            }}
+          >
+            <CopyIcon aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+      )
+    },
+    {
+      accessorKey: "reservationStatusText",
+      header: "Status",
+      cell: ({ row }) => row.original.reservationStatusText || "—"
+    },
+    {
+      accessorKey: "reservationTypeText",
+      header: "Reservation Type",
+      cell: ({ row }) => row.original.reservationTypeText || "—"
+    },
+    {
+      accessorKey: "prepaidPackageTypeText",
+      header: "Prepaid Package Type",
+      cell: ({ row }) => row.original.prepaidPackageTypeText || "—"
     },
     {
       accessorKey: "customerEnglishName",
@@ -258,6 +295,10 @@ export default function PrepaidPackageTable({
       accessorKey: "days",
       header: "Days",
     },
+    {
+      accessorKey: "location",
+      header: "Location"
+    }
   ];
 
   return (

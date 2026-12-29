@@ -96,6 +96,10 @@ import BookingInvoiceItem from '../models/domain/BookingInvoiceItem';
 import BookingInvoiceItemEntity from '../models/entity/BookingInvoiceItemEntity';
 import IInvoiceService from '../services/contracts/IInvoiceService';
 import InvoiceService from '../services/InvoiceService';
+import IEmployeeService from '../services/contracts/IEmployeeService';
+import EmployeeService from '../services/EmployeeService';
+import ICaddyService from '../services/contracts/ICaddyService';
+import CaddyService from '../services/CaddyService';
 
 // create a DI container
 const container = new Container();
@@ -109,6 +113,8 @@ container.bind<IQueryTranformer>(TYPES.IQueryTransformer).to(DrizzleQueryTransfo
 // Bind Services
 container.bind<IAuthService>(TYPES.IAuthService).to(AuthService).inRequestScope();
 container.bind<ICustomerService>(TYPES.ICustomerService).to(CustomerService).inRequestScope();
+container.bind<IEmployeeService>(TYPES.IEmployeeService).to(EmployeeService).inRequestScope();
+container.bind<ICaddyService>(TYPES.ICaddyService).to(CaddyService).inRequestScope();
 container.bind<IFeedbackService>(TYPES.IFeedbackService).to(FeedbackService).inRequestScope();
 container.bind<ITaskService>(TYPES.ITaskService).to(TaskService).inRequestScope();
 container.bind<IInvoiceService>(TYPES.IInvoiceService).to(InvoiceService).inRequestScope();

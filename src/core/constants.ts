@@ -21,6 +21,21 @@ export const TaskStatuses = ['OPEN', 'IN PROGRESS', 'DONE', 'INVALID'] as const;
 // Finished tasks are never considered overdue.
 export const TaskClosedStatuses = ['DONE', 'INVALID'] as const;
 
+export const CADDY_ASSIGNMENT_DEFAULT_PRICES = {
+    korea_caddy_morning_price: 700,
+    korea_caddy_evening_price: 700,
+    thai_caddy_price: 0,
+    forecaddy_price: 0,
+    m130_body_price: 700,
+    m130_foot_price: 500,
+    m300_body_price: 700,
+    m300_foot_price: 500,
+    m600_body_price: 700,
+    m600_foot_price: 500,
+    m730_body_price: 700,
+    m730_foot_price: 500
+} as const;
+
 export const PrepaidPackageType = {
     NINETY_DAYS: "NINETY_DAYS",
     FOUNDER_PASS: "FOUNDER_PASS",

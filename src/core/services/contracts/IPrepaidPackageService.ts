@@ -6,6 +6,10 @@ import PrepaidPackagePayment from "@/core/models/domain/PrepaidPackagePayment";
 
 export interface PrepaidPackageUsageHistory {
     reservationId: string;
+    reservationStatusText: string | null;
+    reservationTypeText: string | null;
+    prepaidPackageTypeText: string | null;
+    location: string;
     customerEnglishName: string;
     customerName: string | null;
     startDate: Date;

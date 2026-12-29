@@ -190,6 +190,13 @@
       "when": 1795077476702,
       "tag": "0026_thankful_black_panther",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "5",
+      "when": 1798541072689,
+      "tag": "0027_version_10.0.0",
+      "breakpoints": true
     }
   ]
 }

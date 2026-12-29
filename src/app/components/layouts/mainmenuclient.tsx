@@ -31,10 +31,12 @@ export default function MainMenuClient({ role }) {
   const [reportsOpen, setReportsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
+  const [caddyOpen, setCaddyOpen] = useState(false);
   const pookieRef = useRef<HTMLLIElement>(null);
   const reportsRef = useRef<HTMLLIElement>(null);
   const settingsRef = useRef<HTMLLIElement>(null);
   const logsRef = useRef<HTMLLIElement>(null);
+  const caddyRef = useRef<HTMLLIElement>(null);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -52,6 +54,9 @@ export default function MainMenuClient({ role }) {
       if (logsRef.current && !logsRef.current.contains(event.target as Node)) {
         setLogsOpen(false);
       }
+      if (caddyRef.current && !caddyRef.current.contains(event.target as Node)) {
+        setCaddyOpen(false);
+      }
     }
 
     document.addEventListener('mousedown', handleClickOutside);
@@ -64,6 +69,7 @@ export default function MainMenuClient({ role }) {
     setPookieOpen(!pookieOpen);
     setReportsOpen(false);
     setSettingsOpen(false);
+    setCaddyOpen(false);
   };
 
   const toggleReports = () => {
@@ -71,6 +77,7 @@ export default function MainMenuClient({ role }) {
     setPookieOpen(false);
     setSettingsOpen(false);
     setLogsOpen(false);
+    setCaddyOpen(false);
   };
 
   const toggleSettings = () => {
@@ -78,6 +85,7 @@ export default function MainMenuClient({ role }) {
     setPookieOpen(false);
     setReportsOpen(false);
     setLogsOpen(false);
+    setCaddyOpen(false);
   };
 
   const toggleLogs = () => {
@@ -85,6 +93,15 @@ export default function MainMenuClient({ role }) {
     setPookieOpen(false);
     setReportsOpen(false);
     setSettingsOpen(false);
+    setCaddyOpen(false);
+  };
+
+  const toggleCaddy = () => {
+    setCaddyOpen(!caddyOpen);
+    setPookieOpen(false);
+    setReportsOpen(false);
+    setSettingsOpen(false);
+    setLogsOpen(false);
   };
 
   return (
@@ -285,6 +302,28 @@ export default function MainMenuClient({ role }) {
                     </Link>
                   </li>
                 )}
+                {role === 'ADMIN' && (
+                  <li>
+                    <Link
+                      href={`/${location}/console/reports/caddydaily`}
+                      className="block px-4 py-2 hover:bg-[#666] text-sm font-medium whitespace-nowrap"
+                      onClick={() => setReportsOpen(false)}
+                    >
+                      C&amp;M Daily Report
+                    </Link>
+                  </li>
+                )}
+                {role === 'ADMIN' && (
+                  <li>
+                    <Link
+                      href={`/${location}/console/reports/caddymonthly`}
+                      className="block px-4 py-2 hover:bg-[#666] text-sm font-medium whitespace-nowrap"
+                      onClick={() => setReportsOpen(false)}
+                    >
+                      C&amp;M Monthly Report
+                    </Link>
+                  </li>
+                )}
                 {(role === 'ADMIN' || role === 'RECEPTION') && (
                   <li>
                     <Link
@@ -428,6 +467,51 @@ export default function MainMenuClient({ role }) {
                   </li>
                 </ul>
               </div>
+            </li>
+          </ul>
+        </nav>
+      )}
+      {role === 'ADMIN' && (
+        <Link
+          href={`/${location}/console/hr`}
+          className="text-sm font-medium text-white hover:text-blue-600"
+        >
+          HR
+        </Link>
+      )}
+      {role === 'ADMIN' && (
+        <nav>
+          <ul className="flex">
+            <li className="relative" ref={caddyRef}>
+              <button
+                onClick={toggleCaddy}
+                aria-expanded={caddyOpen}
+                className="text-sm font-medium text-white hover:text-blue-600 focus:outline-none"
+              >
+                C&amp;M
+              </button>
+              <ul
+                className={`absolute right-0 mt-1 w-56 text-white bg-[#333] shadow-lg py-1 transition-all duration-200 z-50 ${caddyOpen ? 'opacity-100 visible' : 'opacity-0 invisible'}`}
+              >
+                <li>
+                  <Link
+                    href={`/${location}/console/caddy`}
+                    className="block px-4 py-2 hover:bg-[#666] text-sm font-medium whitespace-nowrap"
+                    onClick={() => setCaddyOpen(false)}
+                  >
+                    Caddies
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href={`/${location}/console/caddy-assignment`}
+                    className="block px-4 py-2 hover:bg-[#666] text-sm font-medium whitespace-nowrap"
+                    onClick={() => setCaddyOpen(false)}
+                  >
+                    Caddy Assignments
+                  </Link>
+                </li>
+              </ul>
             </li>
           </ul>
         </nav>
