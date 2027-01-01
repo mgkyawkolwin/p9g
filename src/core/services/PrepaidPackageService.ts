@@ -13,8 +13,10 @@ import PrepaidEntity from '../models/entity/PrepaidEntity';
 import { HttpStatusCode } from '@/core/constants';
 import type { IDatabaseClient } from '@/lib/db/IDatabase';
 import PrepaidPackagePayment from '../models/domain/PrepaidPackagePayment';
-import { configTable, customerTable, packagePaymentTable, packageUsageTable, prepaidPackageTable, prepaidTable, reservationTable } from '@/core/orms/drizzle/mysql/schema';
-import { and as drizzleAnd, count as drizzleCount, desc as drizzleDesc, eq as drizzleEq, inArray as drizzleInArray, like as drizzleLike, or as drizzleOr, sum as drizzleSum } from 'drizzle-orm';
+import Reservation from '../models/domain/Reservation';
+import type { TransactionType } from '@/core/db/mysql/MySqlDatabase';
+import { configTable, customerTable, packagePaymentTable, packageUsageTable, prepaidPackageTable, prepaidTable, reservationCustomerTable, reservationTable } from '@/core/orms/drizzle/mysql/schema';
+import { and as drizzleAnd, count as drizzleCount, desc as drizzleDesc, eq as drizzleEq, inArray as drizzleInArray, like as drizzleLike, or as drizzleOr, sql, sum as drizzleSum } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import type { PrepaidPackageCustomerSummary, PrepaidPackageUsageHistory } from './contracts/IPrepaidPackageService';
 
@@ -35,6 +37,207 @@ export default class PrepaidPackageService implements IPrepaidPackageService {
         @inject(TYPES.IDatabase) private readonly dbClient: IDatabaseClient<any>
     ) {
 
+    }
+
+    async createPackageUsage(reservation: Reservation, sessionUser: SessionUser, tx: TransactionType): Promise<void> {
+        c.fs('PrepaidPackageService > createPackageUsage');
+
+        if (!reservation.prepaidCode?.trim()) {
+            c.fe('Prepaid code not provided. Existing the function.');
+            return;
+        }
+
+        if (reservation.reservationType !== 'MEMBER') {
+            c.fe('Only member reservations can use prepaid packages.');
+            return;
+        }
+
+        if (!reservation.prepaidPackage) {
+            throw new CustomError('Prepaid package type is required to use a prepaid package.');
+        }
+        if (!reservation.id) throw new CustomError('Reservation id is required to create package usage.');
+
+        const checkInDate = reservation.checkInDate;
+        const checkOutDate = reservation.checkOutDate;
+        if (!(checkInDate instanceof Date) || Number.isNaN(checkInDate.getTime()) ||
+            !(checkOutDate instanceof Date) || Number.isNaN(checkOutDate.getTime()) ||
+            checkOutDate < checkInDate) {
+            throw new CustomError('Valid reservation dates are required to use a prepaid package.');
+        }
+
+        const days = Number(reservation.noOfDays);
+        const pax = Number(reservation.noOfGuests);
+        if (!Number.isInteger(days) || days <= 0 || !Number.isInteger(pax) || pax <= 0) {
+            throw new CustomError('Positive reservation days and guest count are required to use a prepaid package.');
+        }
+        const totalDaysToDeduct = days * pax;
+
+        const customers = await tx.select({ customerId: reservationCustomerTable.customerId })
+            .from(reservationCustomerTable)
+            .where(drizzleEq(reservationCustomerTable.reservationId, reservation.id));
+        const customerIds = [...new Set(customers.map(({ customerId }) => customerId))].sort();
+        if (customerIds.length === 0) {
+            throw new CustomError('At least one reservation customer is required to use a prepaid package.');
+        }
+
+        const [prepaidPackage] = await tx.select().from(prepaidPackageTable)
+            .where(drizzleEq(prepaidPackageTable.id, reservation.prepaidCode.trim()))
+            .for('update');
+        if (!prepaidPackage) throw new CustomError('Prepaid package not found.');
+
+        const [prepaid] = await tx.select().from(prepaidTable)
+            .where(drizzleEq(prepaidTable.value, reservation.prepaidPackage));
+        if (!prepaid) throw new CustomError('Prepaid package type not found.');
+        if (prepaidPackage.prepaidPackageTypeId !== prepaid.id) {
+            throw new CustomError('Prepaid code and prepaid package type mismatched.');
+        }
+
+        const effectiveEndDate = new Date(prepaidPackage.effectiveEndDate);
+        if (Number.isNaN(effectiveEndDate.getTime()) || effectiveEndDate < checkOutDate) {
+            throw new CustomError('Prepaid package expires before the reservation check-out date.');
+        }
+
+        const packageDays = Number(prepaidPackage.noOfDays);
+        const daysUsed = Number(prepaidPackage.daysUsed ?? 0);
+        if (!Number.isInteger(packageDays) || packageDays <= 0 || !Number.isInteger(daysUsed) || daysUsed < 0 || daysUsed > packageDays) {
+            throw new CustomError('Prepaid package has an invalid day balance.');
+        }
+        if (packageDays - daysUsed < totalDaysToDeduct) {
+            throw new CustomError(`Insufficient total prepaid package days. Required: ${totalDaysToDeduct}, Available: ${Math.max(0, packageDays - daysUsed)}.`);
+        }
+
+        const daysPerCustomer = Math.floor(totalDaysToDeduct / customerIds.length);
+        let remainingDays = totalDaysToDeduct % customerIds.length;
+        const usageRecords = customerIds.map((customerId) => {
+            const usageDays = daysPerCustomer + (remainingDays-- > 0 ? 1 : 0);
+            return {
+                reservationId: reservation.id,
+                customerId,
+                prepaidPackageId: prepaidPackage.id,
+                startDate: checkInDate,
+                endDate: checkOutDate,
+                days: usageDays,
+                createdBy: sessionUser.id,
+                updatedBy: sessionUser.id
+            };
+        }).filter(({ days: usageDays }) => usageDays > 0);
+
+        const updatedDaysUsed = daysUsed + totalDaysToDeduct;
+        await tx.update(prepaidPackageTable)
+            .set({
+                daysUsed: sql`${prepaidPackageTable.daysUsed} + ${totalDaysToDeduct}`,
+                packageStatus: sql<string>`CASE
+                    WHEN ${prepaidPackageTable.daysUsed} + ${totalDaysToDeduct} <= 0 THEN 'New'
+                    WHEN ${prepaidPackageTable.daysUsed} + ${totalDaysToDeduct} >= ${prepaidPackageTable.noOfDays} THEN 'Finished'
+                    ELSE 'In Use'
+                END`,
+                updatedAtUTC: new Date(),
+                updatedBy: sessionUser.id
+            })
+            .where(drizzleEq(prepaidPackageTable.id, prepaidPackage.id));
+
+        if (usageRecords.length > 0) await tx.insert(packageUsageTable).values(usageRecords);
+        c.d(`Created package usage for ${usageRecords.length} customer(s), ${updatedDaysUsed} total days used`);
+        c.fe('PrepaidPackageService > createPackageUsage');
+    }
+
+    async cancelPackageUsage(reservation: Reservation, sessionUser: SessionUser, tx: TransactionType): Promise<void> {
+        this.clearPackageUsage(reservation, sessionUser, tx);
+        return;
+        
+        c.fs('PrepaidPackageService > cancelPackageUsage');
+        if (!reservation.id) throw new CustomError('Reservation is required to restore prepaid package usage.');
+
+        const usages = await tx.select().from(packageUsageTable)
+            .where(drizzleEq(packageUsageTable.reservationId, reservation.id));
+        if (usages.length === 0) {
+            c.fe('PrepaidPackageService > cancelPackageUsage');
+            return;
+        }
+
+        const prepaidPackageId = usages[0].prepaidPackageId;
+        const daysToRestore = usages.reduce((total, usage) => total + Number(usage.days), 0);
+        const [prepaidPackage] = await tx.select().from(prepaidPackageTable)
+            .where(drizzleEq(prepaidPackageTable.id, prepaidPackageId));
+        if (!prepaidPackage) throw new CustomError('Prepaid package for reservation usage was not found.');
+
+        const restoredDaysUsed = Number(prepaidPackage.daysUsed) - daysToRestore;
+        await tx.update(prepaidPackageTable)
+            .set({
+                daysUsed: restoredDaysUsed,
+                packageStatus: getPackageStatus(restoredDaysUsed, Number(prepaidPackage.noOfDays)),
+                updatedAtUTC: new Date(),
+                updatedBy: sessionUser.id
+            })
+            .where(drizzleEq(prepaidPackageTable.id, prepaidPackageId));
+        c.fe('PrepaidPackageService > cancelPackageUsage');
+    }
+
+    async clearPackageUsage(reservation: Reservation, sessionUser: SessionUser, tx: TransactionType): Promise<void> {
+        c.fs('PrepaidPackageService > clearPackageUsage');
+        if (!reservation.id) throw new CustomError('Reservation is required to clear prepaid package usage.');
+
+        const usages = await tx.select().from(packageUsageTable)
+            .where(drizzleEq(packageUsageTable.reservationId, reservation.id));
+        if (usages.length === 0) {
+            c.fe('PrepaidPackageService > clearPackageUsage');
+            return;
+        }
+
+        const prepaidPackageId = usages[0].prepaidPackageId;
+        let daysToRestore = 0;
+        for (const usage of usages) {
+            const usageDays = Number(usage.days);
+            if (usage.prepaidPackageId !== prepaidPackageId || !Number.isInteger(usageDays) || usageDays <= 0) {
+                throw new CustomError('Reservation has invalid prepaid package usage history.');
+            }
+            daysToRestore += usageDays;
+        }
+
+        const [prepaidPackage] = await tx.select().from(prepaidPackageTable)
+            .where(drizzleEq(prepaidPackageTable.id, prepaidPackageId))
+            .for('update');
+        if (!prepaidPackage) throw new CustomError('Prepaid package for reservation usage was not found.');
+
+        const noOfDays = Number(prepaidPackage.noOfDays);
+        const daysUsed = Number(prepaidPackage.daysUsed);
+        if (!Number.isInteger(noOfDays) || noOfDays <= 0 || !Number.isInteger(daysUsed) ||
+            daysUsed < daysToRestore || daysUsed > noOfDays) {
+            throw new CustomError('Prepaid package has an invalid day balance for usage restoration.');
+        }
+
+        const restoredDaysUsed = daysUsed - daysToRestore;
+        await tx.update(prepaidPackageTable)
+            .set({
+                daysUsed: restoredDaysUsed,
+                packageStatus: getPackageStatus(restoredDaysUsed, noOfDays),
+                updatedAtUTC: new Date(),
+                updatedBy: sessionUser.id
+            })
+            .where(drizzleEq(prepaidPackageTable.id, prepaidPackageId));
+        await tx.delete(packageUsageTable)
+            .where(drizzleEq(packageUsageTable.reservationId, reservation.id));
+        c.fe('PrepaidPackageService > clearPackageUsage');
+    }
+
+    async updatePackageUsage(reservation: Reservation, sessionUser: SessionUser, tx: TransactionType): Promise<void> {
+        c.fs('PrepaidPackageService > updatePackageUsage');
+        if (reservation.reservationStatus === 'CCL') {
+            await this.cancelPackageUsage(reservation, sessionUser, tx);
+            c.fe('PrepaidPackageService > updatePackageUsage');
+            return;
+        }
+
+        if (!reservation.id) throw new CustomError('Reservation id is required to update package usage.');
+        if (reservation.reservationType !== 'MEMBER' || !reservation.prepaidCode?.trim() || !reservation.prepaidPackage) {
+            await this.clearPackageUsage(reservation, sessionUser, tx);
+            c.fe('PrepaidPackageService > updatePackageUsage');
+            return;
+        }
+
+        await this.clearPackageUsage(reservation, sessionUser, tx);
+        await this.createPackageUsage(reservation, sessionUser, tx);
+        c.fe('PrepaidPackageService > updatePackageUsage');
     }
 
 

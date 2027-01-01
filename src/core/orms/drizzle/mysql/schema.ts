@@ -197,6 +197,7 @@ export const mediaTable = mysqlTable("media", {
   reservationId: char("reservationId", { length: 36 }).references(() => reservationTable.id, { onDelete: 'restrict' } ),
   mediaGroupId: char("mediaGroupId", { length: 36 }).notNull().references(() => configTable.id, { onDelete: 'restrict' } ),
   customerId: char("customerId", { length: 36 }).references(() => customerTable.id, { onDelete: 'set null' } ),
+  taskId: char("taskId", { length: 36 }).references(() => taskTable.id, { onDelete: 'cascade' } ),
   url: varchar("url", { length: 500 }).notNull(),
   createdAtUTC: datetime("createdAtUTC", { mode: 'date', fsp: 3 }).$defaultFn(() => new Date()).notNull(),
   createdBy: char("createdBy", { length: 36 }).notNull(),

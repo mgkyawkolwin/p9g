@@ -12,7 +12,7 @@ export const ConfigGroup = {
     TDAC_STATUS: "TDAC_STATUS"
 }
 
-export const TaskDepartments = ['Reception', 'Restaurant', 'House Keeping', 'Green', 'Booking', 'Finance', 'Purchase', 'Management', 'Maintenance', 'Golf Cart'] as const;
+export const TaskDepartments = ['Reception', 'Restaurant', 'House Keeping', 'Green', 'Booking', 'Finance', 'Purchase', 'Management', 'Maintenance', 'Golf Cart', 'Pookie', 'Pickup'] as const;
 
 export const TaskLocations = ['MIDA', 'KKC', 'HH'] as const;
 

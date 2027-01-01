@@ -1,0 +1,2 @@
+ALTER TABLE `media` ADD `taskId` char(36);--> statement-breakpoint
+ALTER TABLE `media` ADD CONSTRAINT `media_taskId_task_id_fk` FOREIGN KEY (`taskId`) REFERENCES `task`(`id`) ON DELETE cascade ON UPDATE no action;

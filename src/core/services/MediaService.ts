@@ -14,6 +14,8 @@ import Config from "../models/domain/Config";
 import { ConfigGroup } from "@/core/constants";
 import path from "path";
 import { unlink } from "fs/promises";
+import { mediaTable, taskTable } from "@/core/orms/drizzle/mysql/schema";
+import { eq as drizzleEq } from "drizzle-orm";
 
 @injectable()
 export default class MediaService implements IMediaService {
@@ -73,6 +75,7 @@ export default class MediaService implements IMediaService {
         newMedia.id = media.id;
         newMedia.reservationId = null;
         newMedia.customerId = media.customerId;
+        newMedia.taskId = null;
         newMedia.url = media.url;
         newMedia.mediaGroupId = mediaGroup.id;
         newMedia.createdAtUTC = new Date();
@@ -89,6 +92,51 @@ export default class MediaService implements IMediaService {
         if(!customerId) throw new CustomError('Invalid customerId');
         const [medias] = await this.mediaRepository.findMany(eq("customerId", customerId), asc("createdAtUTC"));
         return medias;
+    }
+
+    async createTaskMedia(media: Media, sessionUser: SessionUser): Promise<void> {
+        c.fs('MediaService > createTaskMedia');
+        if (!media?.taskId) throw new CustomError('Invalid taskId');
+        if (!media.url) throw new CustomError('Invalid media url');
+
+        const [task] = await this.dbClient.db.select({ id: taskTable.id })
+            .from(taskTable)
+            .where(drizzleEq(taskTable.id, media.taskId));
+        if (!task) throw new CustomError('Task not found');
+
+        const mediaGroup = await this.configRepository.findOne(and(
+            eq("group", ConfigGroup.MEDIA_GROUP),
+            eq("value", 'GENERAL')
+        ));
+        if (!mediaGroup) throw new CustomError('Media service cannot find media group config');
+
+        const newMedia = new Media();
+        newMedia.id = media.id;
+        newMedia.reservationId = null;
+        newMedia.customerId = null;
+        newMedia.taskId = media.taskId;
+        newMedia.url = media.url;
+        newMedia.mediaGroupId = mediaGroup.id;
+        newMedia.createdAtUTC = new Date();
+        newMedia.createdBy = sessionUser.id;
+        newMedia.updatedAtUTC = new Date();
+        newMedia.updatedBy = sessionUser.id;
+
+        await this.mediaRepository.create(newMedia);
+        c.fe('MediaService > createTaskMedia');
+    }
+
+    async findMediasByTaskId(taskId: string): Promise<Media[]> {
+        if (!taskId) throw new CustomError('Invalid taskId');
+        const [medias] = await this.mediaRepository.findMany(eq("taskId", taskId), asc("createdAtUTC"));
+        return medias;
+    }
+
+    async deleteTaskMedia(taskId: string, mediaId: string, sessionUser: SessionUser): Promise<void> {
+        if (!taskId || !mediaId) throw new CustomError('Invalid task or media id');
+        const media = await this.mediaRepository.findById(mediaId);
+        if (!media || media.taskId !== taskId) throw new CustomError('Task file not found');
+        await this.deleteMedia(mediaId, sessionUser);
     }
 
 
